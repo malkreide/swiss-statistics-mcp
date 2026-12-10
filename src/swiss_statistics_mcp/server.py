@@ -35,6 +35,7 @@ from urllib.parse import quote_plus, urlencode
 import httpx
 from mcp.server.caching import CacheableMethod, CacheHint
 from mcp.server.mcpserver import MCPServer
+from mcp.types import CallToolResult
 from pydantic import BaseModel, ConfigDict, Field
 from tenacity import (
     AsyncRetrying,
@@ -1608,6 +1609,7 @@ CACHE_HINTS: dict[CacheableMethod, CacheHint] = {
     "resources/templates/list": _LIST_HINT,
 }
 
+
 # Spec 2026-07-28, #3002: das SDK stempelt `serverInfo` in das `_meta` *jeder*
 # modernen Antwort — nicht einmal beim Handshake, sondern bei jedem Resultat.
 # Was dort steht, entscheidet allein der Konstruktor: «An unversioned server
@@ -1636,7 +1638,34 @@ CACHE_HINTS: dict[CacheableMethod, CacheHint] = {
 # `icons` bleibt ungesetzt: dieses Repo hostet keine Icon-Assets, und eine URL
 # zu erfinden, hinter der nichts liegt, waere schlechter als das Feld
 # wegzulassen.
-mcp = MCPServer(
+class _BfsServer(MCPServer):
+    """``MCPServer``, das ``result.error`` auch am Protokoll-Flag meldet.
+
+    Jedes Werkzeug gibt ein Pydantic-Modell mit ``error``/``hint`` zurueck
+    (siehe oben: «clients check ``result.error is None``»). Das SDK sah darin
+    ein gewoehnliches Ergebnis und setzte ``CallToolResult.isError`` auf
+    ``false``. Ein Client, der nur das Flag liest — eine Shell-Pipeline ueber
+    mcpfs, eine Wiederholungsschleife —, hielt «API-Fehler 503» fuer eine
+    Antwort. Gemessen am 10.12.2026 an ``bfs_search_tables``.
+
+    Gehoben wird das Flag genau dann, wenn ``error`` auf oberster Ebene gesetzt
+    ist; das ist die Unterscheidung, die die Modelle selbst treffen. ``hint``
+    und die uebrigen Felder bleiben in ``structuredContent`` erhalten.
+    """
+
+    async def call_tool(self, name, arguments, context=None):  # type: ignore[override]
+        result = await super().call_tool(name, arguments, context)
+        if (
+            isinstance(result, CallToolResult)
+            and not result.is_error
+            and isinstance(result.structured_content, dict)
+            and result.structured_content.get("error")
+        ):
+            return result.model_copy(update={"is_error": True})
+        return result
+
+
+mcp = _BfsServer(
     "swiss_statistics_mcp",
     title="Swiss Statistics (BFS STAT-TAB)",
     version=__version__,

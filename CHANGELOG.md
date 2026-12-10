@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`result.error` kommt als `isError`.** Ist `error` auf oberster Ebene
+  gesetzt, meldet der Server das jetzt auch am Protokoll-Flag
+  (`CallToolResult.isError: true`). Bisher stand der Fehler nur im Modell,
+  und ein Client, der das Flag liest — eine Shell-Pipeline ueber mcpfs, eine
+  Wiederholungsschleife —, nahm «API-Fehler 503» als Antwort. Umgesetzt
+  zentral (`_BfsServer.call_tool`); Modelle, `error`/`hint` und alle
+  Rueckgabestellen bleiben unveraendert. Leere Treffer bleiben Ergebnisse,
+  `tests/test_is_error.py` haelt beide Seiten fest.
+
 ## [0.9.0] - 2026-11-07
 
 ### Added
