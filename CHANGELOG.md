@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
+Minor statt Patch, weil Clients bei Fehlern jetzt `isError: true` sehen
+statt eines gewöhnlichen Ergebnisses — ein Verhalten, das Aufrufer
+bemerken.
+
+### Release-Pfad
+
+- **`release.yml` lädt `mcp-publisher` in einer festen Version (v1.8.24).**
+  `releases/latest` hängte den Registry-Eintrag am Zustand eines fremden
+  Release: Am 11.12.2026 erschien v1.8.25 ohne Binaries, der Download lieferte
+  404, und amtsblatt-mcp 0.24.0 kam auf PyPI, aber nicht in die MCP Registry.
+  `curl` läuft jetzt mit `--fail` und `pipefail`, damit ein HTTP-Fehler den
+  Schritt rot macht, statt eine Fehlerseite an `tar` weiterzureichen.
+- **`workflow_dispatch` für einen Nachlauf derselben Version.** Ein Re-Run
+  fährt die Workflow-Datei des alten Commits und sähe eine Korrektur nie.
+  Damit der Nachlauf nicht an den eigenen Spuren scheitert: PyPI
+  überspringt eine vorhandene Version (`skip-existing`), die Registry wertet
+  ein Duplikat als Erfolg, und die `server.json`-Version kommt aus `pyproject.toml` (bei Tag-Läufen
+  gegen den Tag geprüft) statt aus `GITHUB_REF_NAME`, und die GitHub-Release
+  entsteht nur beim Tag-Lauf.
+
 ### Changed
 
 - **`result.error` kommt als `isError`.** Ist `error` auf oberster Ebene
