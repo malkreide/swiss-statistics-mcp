@@ -19,6 +19,11 @@ on:
   push:
     tags:
       - "v*"
+  # Manueller Nachlauf fuer dieselbe Version, z.B. wenn nur der Registry-Schritt
+  # scheiterte: Ein Re-Run faehrt die Workflow-Datei des alten Commits, eine
+  # Korrektur hier wuerde er nie sehen. PyPI ueberspringt die vorhandene Version
+  # (`skip-existing`), die Registry wertet ein Duplikat als Erfolg.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -64,9 +69,15 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Nachlauf derselben Version: PyPI hat sie schon, das ist kein Fehler.
+          skip-existing: true
 
   github-release:
     needs: build
+    # Nur beim Tag-Lauf: Ein Nachlauf per workflow_dispatch laeuft auf einem
+    # Branch und haette keinen Tag, an den die Release gehoert.
+    if: github.ref_type == 'tag'
     # Independent of pypi-publish, so the GitHub Release is always created even
     # if Trusted Publishing is misconfigured (that job can be re-run later).
     runs-on: ubuntu-latest
@@ -99,16 +110,55 @@ jobs:
 
       - name: Sync server.json version to the release tag
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' \
+          # pyproject.toml ist die Quelle: Daraus wurde das Paket auf PyPI
+          # gebaut. Bei einem Tag-Lauf muss der Tag damit uebereinstimmen; bei
+          # workflow_dispatch ist GITHUB_REF_NAME ein Branch-Name und taugt
+          # nicht als Version.
+          PYPROJECT_VERSION="$(grep -m1 '^version' pyproject.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          if [ -z "$PYPROJECT_VERSION" ]; then
+            echo "::error::could not read version from pyproject.toml"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$TAG_VERSION" != "$PYPROJECT_VERSION" ]; then
+              echo "::error::tag $GITHUB_REF_NAME implies version $TAG_VERSION, but pyproject.toml says $PYPROJECT_VERSION."
+              exit 1
+            fi
+          fi
+          VERSION="$PYPROJECT_VERSION"
+          jq --arg v "$VERSION" '.version = $v | .packages[].version = $v' \
             server.json > server.tmp && mv server.tmp server.json
+          echo "server.json set to version $VERSION"
 
       - name: Install mcp-publisher
+        # Fest gepinnt statt `releases/latest`: Am 11.12.2026 erschien v1.8.25
+        # ohne Binaries, `latest` lieferte 404, und der Registry-Eintrag von
+        # amtsblatt-mcp 0.24.0 scheiterte, obwohl PyPI schon durch war. Anheben
+        # von Hand.
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.24
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          # pipefail + --fail: Ohne beides bestimmt `tar` den Exit-Code, und ein
+          # HTTP-Fehler kaeme als Fehlerseite mit Exit 0 bei tar an.
+          set -o pipefail
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
 
       - name: Authenticate to MCP Registry (GitHub OIDC)
         run: ./mcp-publisher login github-oidc
 
       - name: Publish server to MCP Registry
-        run: ./mcp-publisher publish
+        run: |
+          # Ein Nachlauf (workflow_dispatch) fuer eine Version, die schon in der
+          # Registry steht, ist am Ziel: Das Duplikat gilt als Erfolg. Jeder
+          # andere Fehler bleibt rot.
+          set -o pipefail
+          if ./mcp-publisher publish 2>&1 | tee publish.log; then
+            exit 0
+          fi
+          if grep -qF "cannot publish duplicate version" publish.log; then
+            echo "::notice title=Already published::This version is already in the MCP registry; treating the duplicate as success."
+            exit 0
+          fi
+          echo "::error title=Registry publish failed::mcp-publisher failed for a reason other than a duplicate version - see the log above."
+          exit 1
