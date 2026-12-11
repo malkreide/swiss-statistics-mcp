@@ -292,6 +292,12 @@ def _write_provenance(recorded_at: str, entries: list[dict]) -> None:
         "Datum, Ablauf und das deklarierte Limit stehen in der Datei selbst unter",
         "`_provenance`.",
         "",
+        "**`pxweb_catalog.json` ebenso nicht**: Sie stammt von",
+        "`scripts/record_pxweb_catalog.py` und ist ein Vollabzug der Tabellen-IDs,",
+        "die Basis der Drift-Wache in der Live-Suite. Neu aufzeichnen verschiebt",
+        "diese Basis und ist deshalb ein eigener Schritt. Datum und Pruefsumme",
+        "stehen in der Datei unter `_provenance`.",
+        "",
     ]
     for e in entries:
         lines += [

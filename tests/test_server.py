@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import warnings
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
@@ -2091,12 +2092,44 @@ class TestLiveAPI:
 
     @pytest.mark.asyncio
     async def test_live_browse_catalog_themes(self):
+        from catalog_guard import DRIFT_TOLERANCE, recorded_catalog
+
         from swiss_statistics_mcp.server import BrowseCatalogInput, bfs_browse_catalog
 
         result = await bfs_browse_catalog(BrowseCatalogInput(lang="de"))
         data = result.model_dump(exclude_none=True)
+        assert "error" not in data, data
         assert data["mode"] == "themes"
-        assert data["total_datasets"] > 600
+        # Against the recording, not a fixed number: `> 600` was never measured
+        # and went red on 7.12.2026 at 578 (catalog_guard.py says why). Which
+        # tables are gone is in test_live_catalog_drift; this one only checks
+        # that the tool reports the catalog it is given.
+        base = len(recorded_catalog()["dbids"])
+        assert data["total_datasets"] >= int(base * (1 - DRIFT_TOLERANCE)), data["total_datasets"]
+
+    @pytest.mark.asyncio
+    async def test_live_catalog_lists_every_table_the_server_queries(self):
+        # The contract: a table the server queries and STAT-TAB no longer
+        # lists is a broken tool, however large the rest of the catalog is.
+        from catalog_guard import used_table_ids
+
+        from swiss_statistics_mcp.server import BFS_API_BASE, _get
+
+        live = {row["dbid"] for row in await _get(f"{BFS_API_BASE}/de/")}
+        missing = sorted(used_table_ids() - live)
+        assert not missing, f"STAT-TAB listet nicht mehr: {missing} ({len(live)} Tabellen live)"
+
+    @pytest.mark.asyncio
+    async def test_live_catalog_drift(self):
+        from catalog_guard import drift_report
+
+        from swiss_statistics_mcp.server import BFS_API_BASE, _get
+
+        live = {row["dbid"] for row in await _get(f"{BFS_API_BASE}/de/")}
+        shrunk, gone, report = drift_report(live)
+        assert not shrunk, report
+        if gone:  # below the threshold, but seen: the run log carries it
+            warnings.warn(f"Katalog gewandert: {report}", stacklevel=1)
 
     @pytest.mark.asyncio
     async def test_live_browse_catalog_tables(self):

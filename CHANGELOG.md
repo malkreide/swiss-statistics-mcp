@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Geändert
+
+- **Die Katalog-Wache der Live-Suite misst gegen eine Aufzeichnung statt gegen
+  eine Zahl.** Live-Lauf vom 7.12.2026 rot: `test_live_browse_catalog_themes`
+  verlangte mehr als 600 Tabellen und bekam 578. Die Quelle bestätigte die Zahl
+  in drei Sprachen mit denselben IDs; README und Server-Beschreibung nannten
+  682. Welche Tabellen fehlten, liess sich nicht mehr sagen — es gab nur eine
+  Zahl. Am 11.12. waren es 576: weggefallen `px-x-1506010000_101` und `_106`.
+  Sechs der 21 Themen sind heute leer (Volkswirtschaft, Preise, Energie, Geld/
+  Banken/Versicherungen, Öffentliche Verwaltung und Finanzen, Wirtschaftliche
+  und soziale Situation); ob sie es vorher schon waren, ist nicht belegt.
+
+  Die Wache ist jetzt zweigeteilt (`tests/catalog_guard.py`):
+  - **Vertrag:** Jede Tabelle, die der Server abfragt (die 15 ID-Literale in
+    `server.py`), muss STAT-TAB noch listen. Fehlt eine, ist ein Tool kaputt.
+    Am 11.12. fehlt keine.
+  - **Drift:** Der Katalog darf höchstens 10 % unter die Aufzeichnung fallen;
+    die Schwelle ist eine Setzung, kein Messwert. Gemeldet werden die
+    verschwundenen IDs, nicht nur eine Zahl. Kleinere Wanderung erscheint als
+    Warnung im Log.
+
+  Die Basis ist `tests/fixtures/pxweb_catalog.json` (576 IDs, 11.12.2026), ein
+  Vollabzug von `scripts/record_pxweb_catalog.py`. Offline-Tests prüfen ihre
+  Prüfsumme und dass jede verwendete Tabelle darin steht.
+
+### Behoben
+
+- **Die Server-Beschreibung nannte 682 Datensätze.** Das Modell las eine Zahl,
+  die nicht mehr stimmte. Beschreibung, Docstrings und READMEs nennen keine feste
+  Zahl mehr; `bfs_browse_catalog` liefert sie live, die READMEs eine datierte.
+
 ## [0.10.0] - 2026-12-11
 
 Minor statt Patch, weil Clients bei Fehlern jetzt `isError: true` sehen

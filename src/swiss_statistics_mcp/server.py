@@ -4,8 +4,9 @@ Swiss Statistics MCP Server
 Provides access to Swiss Federal Statistical Office (BFS) data
 via the STAT-TAB PxWeb API (pxweb.bfs.admin.ch).
 
-All 682 statistical datasets across 21 themes are accessible:
-Bevölkerung, Bildung, Arbeit, Gesundheit, Politik, and more.
+The whole STAT-TAB catalogue, organised in 21 BFS themes, is accessible:
+Bevölkerung, Bildung, Arbeit, Gesundheit, Politik, and more. Its size moves
+(578 tables on 7.12.2026, 576 on 11.12.); bfs_browse_catalog reports it live.
 
 No authentication required. Open data under BFS usage terms.
 """
@@ -1674,7 +1675,8 @@ mcp = _BfsServer(
     cache_hints=CACHE_HINTS,
     instructions=(
         "Access Swiss Federal Statistical Office (BFS/OFS/UST) data via STAT-TAB. "
-        "Available: 682 datasets across 21 themes. No API key required. "
+        "Available: the whole STAT-TAB catalogue in 21 BFS themes; its size changes, "
+        "bfs_browse_catalog reports the current count. No API key required. "
         "Workflow: (1) bfs_browse_catalog (no theme_code) to see themes, (2) "
         "bfs_browse_catalog(theme_code=..) or bfs_search_tables to find datasets, "
         "(3) bfs_get_table_metadata to "
@@ -1852,11 +1854,12 @@ async def bfs_browse_catalog(params: BrowseCatalogInput) -> BrowseCatalogResult:
 async def bfs_search_tables(params: SearchTablesInput) -> SearchTablesResult:
     """Search for BFS statistical tables by keyword in their titles.
 
-    Performs a full-text search across all 682+ BFS table titles.
+    Performs a full-text search across the titles of every table STAT-TAB lists.
     Results include table IDs needed for bfs_get_table_metadata and bfs_get_data.
 
-    Note: First call builds a catalog (~682 API requests). Subsequent calls
-    within 1 hour use the cached catalog and are instant.
+    Note: First call builds a catalog (one API request per table, several
+    hundred). Subsequent calls within 1 hour use the cached catalog and are
+    instant.
 
     Args:
         params (SearchTablesInput):
