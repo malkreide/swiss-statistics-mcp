@@ -11,7 +11,7 @@
 [![Kein API-Schlüssel](https://img.shields.io/badge/Auth-keiner%20erforderlich-brightgreen)](https://github.com/malkreide/swiss-statistics-mcp)
 ![CI](https://github.com/malkreide/swiss-statistics-mcp/actions/workflows/ci.yml/badge.svg)
 
-> MCP-Server für Schweizer Statistikdaten des Bundesamts für Statistik (BFS) via STAT-TAB PxWeb API — 682 Datensätze aus 21 Themengebieten, keine Authentifizierung erforderlich
+> MCP-Server für Schweizer Statistikdaten des Bundesamts für Statistik (BFS) via STAT-TAB PxWeb API — der ganze Katalog aus 21 Themengebieten, keine Authentifizierung erforderlich
 
 ---
 
@@ -42,7 +42,7 @@ Breaking Changes siehe [CHANGELOG.md](./CHANGELOG.md).
 | **API** | STAT-TAB PxWeb API v1 |
 | **Endpoint** | `https://www.pxweb.bfs.admin.ch/api/v1/` |
 | **Anbieter** | Bundesamt für Statistik (BFS), Schweiz |
-| **Datensätze** | 682 Tabellen in 21 Themengebieten |
+| **Datensätze** | der ganze STAT-TAB-Katalog in 21 Themengebieten (576 Tabellen am 11.12.2026; `bfs_browse_catalog` nennt den aktuellen Stand) |
 | **Sprachen** | Deutsch (`de`), Französisch (`fr`), Italienisch (`it`), Englisch (`en`) |
 | **Lizenz** | Open Government Data (OGD) — [BFS-Nutzungsbedingungen](https://www.bfs.admin.ch/bfs/de/home/grundlagen/nutzungsbedingungen.html) |
 | **Authentifizierung** | Keine — vollständig öffentlich zugänglich |
@@ -53,7 +53,7 @@ Breaking Changes siehe [CHANGELOG.md](./CHANGELOG.md).
 
 ## Funktionen
 
-- 📊 **15 Tools**: 8 über 21 statistische Themengebiete (682 Datensätze) + eine 4-Tool-Referenzschicht (Gemeinden & Historik) + 2 Tools für Bau- und Immobilienstatistik + ein Preisindex-Tool
+- 📊 **15 Tools**: 8 über 21 statistische Themengebiete (der ganze STAT-TAB-Katalog) + eine 4-Tool-Referenzschicht (Gemeinden & Historik) + 2 Tools für Bau- und Immobilienstatistik + ein Preisindex-Tool
 - 🔍 **Volltextsuche** über den gesamten BFS-Datenkatalog
 - 🎓 **Convenience-Tools** für Bildungsstatistik und Bevölkerungsdaten
 - 🏗️ **Baustatistik** — neu erstellte Gebäude/Wohnungen und Bauinvestitionen inkl. Arbeitsvorrat als Frühindikator
@@ -241,7 +241,7 @@ Die Ergebnisse der Referenzschicht führen zusätzlich `source` (Quellenangabe) 
 |------|-------------|
 | `bfs_featured_datasets` | Kuratierte Liste hochrelevanter Datensätze (Schwerpunkt Bildung und Demografie) |
 | `bfs_browse_catalog` | Katalog durchsuchen: alle 21 Themen (ohne `theme_code`) oder alle Tabellen eines Themas (z.B. `theme_code="15"` = Bildung und Wissenschaft) |
-| `bfs_search_tables` | Freitextsuche über den gesamten Datenkatalog (682 Datensätze) |
+| `bfs_search_tables` | Freitextsuche über den gesamten Datenkatalog |
 | `bfs_get_table_metadata` | Variablen, Ausprägungen und Metadaten einer spezifischen Tabelle |
 | `bfs_get_data` | Datenabruf mit optionalen Filtern nach Dimensionen und Werten |
 | `bfs_education_stats` | Convenience-Tool: Lehrkräfte, Schüler/-innen, Szenarien, Stipendien |
@@ -337,7 +337,7 @@ Vier dieser Tools bilden die **Referenzschicht** des Portfolios (siehe [Join Key
 
 | Quelle | Protokoll | Umfang | Auth | Lizenz |
 |--------|-----------|--------|------|--------|
-| BFS STAT-TAB | PxWeb REST API | 682 Tabellen, 21 Themen | Keine | OGD |
+| BFS STAT-TAB | PxWeb REST API | ganzer Katalog (576 Tabellen am 11.12.2026), 21 Themen | Keine | OGD |
 | BFS AGVCH (Gemeindeverzeichnis) | REST (CSV/XLSX) | Snapshots, Mutationen, Übereinstimmungen | Keine | OGD |
 | HSSO (Historische Statistik) | Statische XLSX-Dumps | ~750 Langzeittabellen | Keine | CC BY-NC-SA 3.0 |
 | BFS DAM + opendata.swiss (CKAN) | CKAN-Metadaten + DAM XLSX/PDF | Baupreisindex, IMPI | Keine (eigener UA nötig) | OGD |
@@ -523,7 +523,7 @@ pytest tests/ -m "live"
 
 - **Nur lesend:** Alle Tools führen ausschliesslich HTTP-GET-Anfragen durch — es werden keine Daten geschrieben, verändert oder gelöscht.
 - **Keine Personendaten:** STAT-TAB liefert aggregierte statistische Datensätze. Der Server verarbeitet und speichert keine personenbezogenen Daten (PII).
-- **Rate Limits:** Die PxWeb-API ist ein öffentlicher Endpunkt ohne dokumentierte Rate Limits; keine engen Schleifen über den gesamten 682-Tabellen-Katalog. Der Server erzwingt ein 30s-Timeout pro Anfrage und cached den Katalogindex für 1 Stunde.
+- **Rate Limits:** Die PxWeb-API ist ein öffentlicher Endpunkt ohne dokumentierte Rate Limits; keine engen Schleifen über den gesamten Katalog (mehrere hundert Tabellen). Der Server erzwingt ein 30s-Timeout pro Anfrage und cached den Katalogindex für 1 Stunde.
 - **Aktualität:** Das BFS veröffentlicht aktualisierte Daten periodisch (nicht in Echtzeit). Die Zahlen spiegeln den Stand der BFS-Datenbank zum Abfragezeitpunkt wider.
 - **Nutzungsbedingungen:** Die Daten unterliegen den [BFS-Nutzungsbedingungen (OGD)](https://www.bfs.admin.ch/bfs/de/home/grundlagen/nutzungsbedingungen.html). Alle STAT-TAB-Daten werden als Open Government Data veröffentlicht und können mit Quellenangabe frei verwendet werden.
 - **Keine Gewähr:** Dieses Projekt ist kein offizielles Produkt des BFS. Die Verfügbarkeit hängt von der vorgelagerten BFS-API ab.
